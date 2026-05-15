@@ -30,3 +30,7 @@ export function analyzeReviews(reviews) {
     body: JSON.stringify({ reviews }),
   });
 }
+
+export function fetchNer(top_k = 20) {
+  return request(`/ner?top_k=${top_k}`);
+}

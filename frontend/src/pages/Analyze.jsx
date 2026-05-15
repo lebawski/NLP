@@ -2,6 +2,34 @@ import { useMemo, useState } from "react";
 import { analyzeReviews, fetchSampleReviews } from "../api.js";
 import SentimentBadge from "../components/SentimentBadge.jsx";
 
+const MODEL_LABEL = {
+  roberta: "RoBERTa",
+  vader: "VADER",
+};
+
+const ENTITY_COLORS = {
+  ORG: "bg-indigo-500/20 text-indigo-200",
+  GPE: "bg-emerald-500/20 text-emerald-200",
+  FAC: "bg-amber-500/20 text-amber-200",
+  LOC: "bg-teal-500/20 text-teal-200",
+  PERSON: "bg-pink-500/20 text-pink-200",
+  PRODUCT: "bg-orange-500/20 text-orange-200",
+  NORP: "bg-purple-500/20 text-purple-200",
+};
+
+function EntityTag({ entity }) {
+  const cls = ENTITY_COLORS[entity.label] || "bg-slate-500/20 text-slate-200";
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium ${cls}`}
+      title={entity.description}
+    >
+      {entity.text}
+      <span className="opacity-60">·{entity.label}</span>
+    </span>
+  );
+}
+
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -126,25 +154,53 @@ export default function Analyze() {
               <p className="text-sm text-slate-500">Submit reviews to see per-item sentiment labels.</p>
             ) : (
               results.map((row, idx) => (
-                <article
+                  <article
                   key={`${row.review}-${idx}`}
-                  className="rounded-lg border border-slate-800 bg-slate-950/60 p-3"
+                  className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 space-y-2"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <SentimentBadge sentiment={row.sentiment} />
-                    <span className="text-xs text-slate-500">
-                      polarity {row.polarity}
-                      {row.date ? ` · ${row.date}` : ""}
-                    </span>
+                  {/* Sentiment comparison row */}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-slate-500 font-medium">RoBERTa</span>
+                      <SentimentBadge sentiment={row.sentiment} />
+                      <span className="text-xs text-slate-500">
+                        {row.polarity >= 0 ? "+" : ""}
+                        {row.polarity}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-slate-500 font-medium">VADER</span>
+                      <SentimentBadge sentiment={row.vader_sentiment || "neutral"} />
+                      <span className="text-xs text-slate-500">
+                        {(row.vader_polarity ?? 0) >= 0 ? "+" : ""}
+                        {row.vader_polarity ?? 0}
+                      </span>
+                    </div>
+                    {row.date ? (
+                      <span className="ml-auto text-xs text-slate-500">{row.date}</span>
+                    ) : null}
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-200">{row.review}</p>
+
+                  {/* Review text */}
+                  <p className="text-sm leading-relaxed text-slate-200">{row.review}</p>
+
+                  {/* Named Entities */}
+                  {row.entities && row.entities.length > 0 ? (
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {row.entities.map((e, ei) => (
+                        <EntityTag key={`${e.text}-${ei}`} entity={e} />
+                      ))}
+                    </div>
+                  ) : null}
                 </article>
               ))
             )}
           </div>
           <p className="text-xs text-slate-500">
-            Each run calls <code className="text-indigo-300">POST /analyze</code> and appends to the server
-            history used by the dashboard.
+            Each run calls <code className="text-indigo-300">POST /analyze</code> — runs{" "}
+            <strong className="text-slate-300">RoBERTa</strong> +{" "}
+            <strong className="text-slate-300">VADER</strong> and extracts named entities via spaCy.
+            Results are appended to the server history used by the dashboard.
           </p>
         </div>
       </div>

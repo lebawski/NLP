@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import os
 
+import nltk
 import torch
+from nltk.sentiment.vader import SentimentIntensityAnalyzer
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 # Short social text; strong on slang vs lexicon-only models
@@ -13,20 +15,23 @@ MODEL_NAME = os.environ.get(
 
 _tokenizer: AutoTokenizer | None = None
 _model: AutoModelForSequenceClassification | None = None
+_vader: SentimentIntensityAnalyzer | None = None
 
 
 def initialize_model() -> None:
-    """Load tokenizer + model once (CPU). Call from FastAPI lifespan before any analyze_text."""
-    global _tokenizer, _model
-    if _model is not None:
-        return
-    _tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    _model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
-    _model.eval()
+    """Load tokenizer + model once (CPU), and VADER lexicon."""
+    global _tokenizer, _model, _vader
+    if _model is None:
+        _tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+        _model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
+        _model.eval()
+    if _vader is None:
+        nltk.download("vader_lexicon", quiet=True)
+        _vader = SentimentIntensityAnalyzer()
 
 
 def _ensure_loaded() -> None:
-    if _model is None or _tokenizer is None:
+    if _model is None or _tokenizer is None or _vader is None:
         initialize_model()
 
 
@@ -92,3 +97,32 @@ def analyze_text(text: str) -> tuple[str, float]:
     polarity = max(-1.0, min(1.0, polarity))
 
     return sentiment, polarity
+
+
+def analyze_vader(text: str) -> tuple[str, float]:
+    """
+    VADER rule-based sentiment baseline.
+
+    Returns (label, compound_score) where:
+      compound  >=  0.05  → positive
+      compound  <= -0.05  → negative
+      otherwise           → neutral
+    """
+    _ensure_loaded()
+    assert _vader is not None
+
+    t = (text or "").strip()
+    if not t:
+        return "neutral", 0.0
+
+    scores = _vader.polarity_scores(t)
+    compound = scores["compound"]
+
+    if compound >= 0.05:
+        label = "positive"
+    elif compound <= -0.05:
+        label = "negative"
+    else:
+        label = "neutral"
+
+    return label, round(compound, 4)
