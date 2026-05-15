@@ -2,6 +2,9 @@ import re
 from collections import Counter
 from typing import Pattern
 
+from sklearn.decomposition import LatentDirichletAllocation
+from sklearn.feature_extraction.text import CountVectorizer
+
 _TOKEN = re.compile(r"[a-z0-9']+", re.I)
 
 # Precompiled regexes: a comment matches a topic if any pattern matches (multi-topic allowed).
@@ -202,3 +205,53 @@ def complaint_topic_counts(reviews: list[str]) -> list[dict]:
         rows.append({"topic_key": key, "topic": label, "count": n})
     rows.sort(key=lambda r: (-r["count"], r["topic"]))
     return rows
+
+
+def lda_topics(
+    texts: list[str],
+    n_topics: int = 8,
+    n_words: int = 8,
+) -> list[dict]:
+    """
+    Fit Latent Dirichlet Allocation on *texts* and return the top words per topic.
+
+    Returns [] when there are fewer than 10 usable documents.
+    """
+    clean = [t for t in texts if t and len((t or "").split()) >= 3]
+    if len(clean) < 10:
+        return []
+
+    vec = CountVectorizer(
+        max_features=2000,
+        min_df=2,
+        max_df=0.90,
+        stop_words="english",
+        ngram_range=(1, 2),
+    )
+    try:
+        dtm = vec.fit_transform(clean)
+    except ValueError:
+        return []
+
+    n = min(n_topics, max(2, dtm.shape[0] // 5))
+    lda = LatentDirichletAllocation(
+        n_components=n,
+        max_iter=20,
+        learning_method="online",
+        random_state=42,
+    )
+    lda.fit(dtm)
+
+    vocab = vec.get_feature_names_out()
+    topics: list[dict] = []
+    for i, comp in enumerate(lda.components_):
+        top_idx = comp.argsort()[: -n_words - 1 : -1]
+        words = [vocab[j] for j in top_idx]
+        topics.append(
+            {
+                "topic_id": i + 1,
+                "label": f"Topic {i + 1}",
+                "words": words,
+            }
+        )
+    return topics

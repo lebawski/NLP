@@ -14,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { fetchThemes, fetchTrends } from "../api.js";
+import { fetchNer, fetchThemes, fetchTrends } from "../api.js";
 import ChartCard from "../components/ChartCard.jsx";
 
 const PIE_COLORS = {
@@ -33,14 +33,16 @@ function pieFromTotals(totals) {
 export default function Dashboard() {
   const [trends, setTrends] = useState(null);
   const [themes, setThemes] = useState(null);
+  const [nerData, setNerData] = useState(null);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [t, th] = await Promise.all([fetchTrends(), fetchThemes()]);
+      const [t, th, ner] = await Promise.all([fetchTrends(), fetchThemes(), fetchNer()]);
       setTrends(t);
       setThemes(th);
+      setNerData(ner);
     } catch (e) {
       setError(e.message || "Failed to load dashboard data.");
     }
@@ -58,6 +60,9 @@ export default function Dashboard() {
     count: p.count,
   }));
   const complaintTopicData = themes?.complaint_topics || [];
+  const ldaTopics = themes?.lda_topics || [];
+  const nerTopEntities = nerData?.top_entities || [];
+  const nerByType = nerData?.entities_by_type || {};
 
   return (
     <div className="space-y-8">
@@ -209,6 +214,118 @@ export default function Dashboard() {
           </ResponsiveContainer>
         ) : (
           <p className="py-8 text-center text-sm text-slate-500">No complaint topic data yet.</p>
+        )}
+      </ChartCard>
+
+      {/* ── LDA Topics ─────────────────────────────────────────────────── */}
+      <ChartCard
+        title="LDA Topics"
+        subtitle="Latent Dirichlet Allocation — automatically discovered themes from review text."
+      >
+        {ldaTopics.length ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 p-2">
+            {ldaTopics.map((t) => (
+              <div
+                key={t.topic_id}
+                className="rounded-lg border border-slate-800 bg-slate-900/60 p-3"
+              >
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-indigo-400">
+                  {t.label}
+                </p>
+                <div className="flex flex-wrap gap-1">
+                  {t.words.map((w) => (
+                    <span
+                      key={w}
+                      className="rounded bg-indigo-500/15 px-2 py-0.5 text-xs text-indigo-200"
+                    >
+                      {w}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="py-8 text-center text-sm text-slate-500">
+            Not enough data for LDA yet (need ≥ 10 reviews).
+          </p>
+        )}
+      </ChartCard>
+
+      {/* ── Named Entity Recognition ───────────────────────────────────── */}
+      <ChartCard
+        title="Named Entity Recognition"
+        subtitle={
+          nerData?.available
+            ? `spaCy en_core_web_sm — top entities from ${nerData.reviews_processed} reviews.`
+            : "spaCy model not available."
+        }
+      >
+        {nerTopEntities.length ? (
+          <div className="space-y-4 p-2">
+            <ResponsiveContainer width="100%" height={Math.min(400, nerTopEntities.length * 28 + 40)}>
+              <BarChart
+                data={nerTopEntities.slice(0, 20)}
+                layout="vertical"
+                margin={{ left: 8, right: 16 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" horizontal={false} />
+                <XAxis
+                  type="number"
+                  stroke="#94a3b8"
+                  tick={{ fill: "#94a3b8", fontSize: 12 }}
+                  allowDecimals={false}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="text"
+                  width={160}
+                  stroke="#94a3b8"
+                  tick={{ fill: "#94a3b8", fontSize: 11 }}
+                />
+                <Tooltip
+                  contentStyle={{ background: "#0f172a", border: "1px solid #1e293b" }}
+                  labelStyle={{ color: "#e2e8f0" }}
+                  formatter={(v, n, p) => [v, `${p.payload.label || "entity"}`]}
+                />
+                <Bar dataKey="count" fill="#a78bfa" radius={[0, 6, 6, 0]} name="Mentions" />
+              </BarChart>
+            </ResponsiveContainer>
+
+            {/* Entity type breakdown */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {Object.entries(nerByType).map(([lbl, info]) => (
+                <div
+                  key={lbl}
+                  className="rounded-lg border border-slate-800 bg-slate-900/60 p-3"
+                >
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-violet-400">
+                    {lbl}{" "}
+                    <span className="normal-case font-normal text-slate-500">
+                      — {info.description}
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {info.top.slice(0, 8).map((e) => (
+                      <span
+                        key={e.text}
+                        className="rounded bg-violet-500/15 px-2 py-0.5 text-xs text-violet-200"
+                      >
+                        {e.text}
+                        <span className="ml-1 opacity-50">{e.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="py-8 text-center text-sm text-slate-500">
+            {nerData?.available === false
+              ? "spaCy model not available. Run: python -m spacy download en_core_web_sm"
+              : "No entity data yet."}
+          </p>
         )}
       </ChartCard>
     </div>
