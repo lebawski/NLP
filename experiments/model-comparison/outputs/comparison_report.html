@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sentiment model comparison</title>
+<style>
+:root { --bg:#0f172a; --card:#1e293b; --text:#e2e8f0; --muted:#94a3b8; --accent:#818cf8; --border:#334155; }
+body { font-family: system-ui,Segoe UI,sans-serif; background:var(--bg); color:var(--text); margin:0; padding:24px; line-height:1.5; }
+h1 { font-size:1.5rem; margin:0 0 8px; }
+h2 { font-size:1.15rem; margin:28px 0 12px; color:var(--accent); border-bottom:1px solid var(--border); padding-bottom:6px; }
+p.meta { color:var(--muted); font-size:0.9rem; margin:0 0 20px; }
+p.explain { font-size:0.88rem; color:var(--muted); margin:6px 0 18px; max-width:52rem; line-height:1.55; }
+p.explain strong { color:var(--text); }
+table { width:100%; border-collapse:collapse; font-size:0.9rem; margin:12px 0; }
+th, td { border:1px solid var(--border); padding:8px 10px; text-align:left; }
+th { background:var(--card); color:var(--muted); font-weight:600; }
+tr:nth-child(even) td { background:rgba(30,41,59,0.5); }
+table.scores { font-size:0.82rem; }
+table.scores th { position:sticky; top:0; }
+.matrix th { text-align:center; }
+.matrix td { text-align:center; font-variant-numeric:tabular-nums; }
+.wrap { max-width:1200px; margin:0 auto; }
+.rank-1 { font-weight:700; color:#a5b4fc; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Sentiment model comparison</h1>
+<p class="meta">Input: <code>C:\NLP\backend\data\sample_reviews.json</code> &middot; n_reviews: <strong>6</strong> &middot; Generated: 2026-05-09 13:15 UTC</p>
+<h2>Model ranking (by advantage)</h2>
+<p class='explain'>No gold labels were supplied. Models are sorted by <strong>mean pairwise Cohen's κ</strong>: for each model, κ is averaged over the two model pairs that include it (Cardiff–BERTweet, Cardiff–FinBERT, BERTweet–FinBERT). <strong>Higher κ means stronger agreement with the other checkpoints on this sample</strong>—a consensus proxy, not proof of correctness.</p>
+<table><thead><tr><th>Rank</th><th>Model</th><th>Primary score</th><th>Secondary</th></tr></thead><tbody>
+<tr class='rank-1'><td>1</td><td><strong>bertweet</strong><br/><small style='color:var(--muted)'><code>finiteautomata/bertweet-base-sentiment-analysis</code></small></td><td>Mean pairwise κ = 0.6538</td><td>—</td></tr>
+<tr><td>2</td><td><strong>cardiff</strong><br/><small style='color:var(--muted)'><code>cardiffnlp/twitter-roberta-base-sentiment-latest</code></small></td><td>Mean pairwise κ = 0.6538</td><td>—</td></tr>
+<tr><td>3</td><td><strong>finbert</strong><br/><small style='color:var(--muted)'><code>ProsusAI/finbert</code></small></td><td>Mean pairwise κ = 0.3077</td><td>—</td></tr>
+</tbody></table>
+<h2>Models (sorted by advantage)</h2>
+<p class='explain'>Same checkpoints as above, ordered best-first using the ranking rule in <strong>Model ranking</strong>.</p>
+<table><thead><tr><th>Order</th><th>Key</th><th>Hugging Face model id</th></tr></thead><tbody>
+<tr><td>1</td><td>bertweet</td><td><code>finiteautomata/bertweet-base-sentiment-analysis</code></td></tr>
+<tr><td>2</td><td>cardiff</td><td><code>cardiffnlp/twitter-roberta-base-sentiment-latest</code></td></tr>
+<tr><td>3</td><td>finbert</td><td><code>ProsusAI/finbert</code></td></tr>
+</tbody></table>
+<h2>Label distribution</h2>
+<p class='explain'><strong>Counts / fractions</strong> show how often each model predicts <em>negative</em>, <em>neutral</em>, or <em>positive</em> on this corpus. Without gold labels, a “balanced” split is not necessarily better—it only describes behaviour. Rows are sorted by the same advantage order as above.</p>
+<table><thead><tr><th>Rank</th><th>Model</th><th>negative</th><th>neutral</th><th>positive</th><th colspan='3'>fraction</th></tr></thead><tbody>
+<tr><td>1</td><td>bertweet</td><td>4</td><td>0</td><td>2</td><td>0.667</td><td>0.000</td><td>0.333</td></tr>
+<tr><td>2</td><td>cardiff</td><td>4</td><td>0</td><td>2</td><td>0.667</td><td>0.000</td><td>0.333</td></tr>
+<tr><td>3</td><td>finbert</td><td>2</td><td>3</td><td>1</td><td>0.333</td><td>0.500</td><td>0.167</td></tr>
+</tbody></table>
+<h2>Polarity summary (P(pos) − P(neg))</h2>
+<p class='explain'>After softmax, we define <strong>polarity</strong> as <em>P(positive) − P(negative)</em> in [-1, 1]. <strong>Mean / std / min / max</strong> summarise how strongly scores lean negative vs positive across reviews. They are not a quality metric by themselves. Rows follow advantage order.</p>
+<table><thead><tr><th>Rank</th><th>Model</th><th>mean</th><th>std</th><th>min</th><th>max</th></tr></thead><tbody>
+<tr><td>1</td><td>bertweet</td><td>-0.3136</td><td>0.9215</td><td>-0.9778</td><td>0.9896</td></tr>
+<tr><td>2</td><td>cardiff</td><td>-0.1822</td><td>0.8258</td><td>-0.9139</td><td>0.9820</td></tr>
+<tr><td>3</td><td>finbert</td><td>-0.0249</td><td>0.5884</td><td>-0.9400</td><td>0.8732</td></tr>
+</tbody></table>
+<h2>Pairwise agreement</h2>
+<p class='explain'><strong>Percent agreement</strong> is the share of reviews where both models assign the same discrete label. <strong>Cohen's κ (kappa)</strong> subtracts agreement expected by chance: κ = 1 means perfect agreement; κ ≈ 0 means chance-level; negative κ means less agreement than chance. <strong>Confusion matrix</strong>: row label = first model in the pair (“reference” row axis); column = second model. Diagonal counts are matches; off-diagonal are disagreements.</p>
+<h3 style='margin:20px 0 8px;font-size:1rem;color:#94a3b8;'>cardiff_vs_bertweet</h3>
+<p class='explain' style='margin-top:0'>For this pair, agreement and κ compare only these two models. High κ means they behave similarly on this sample.</p>
+<table><tbody>
+<tr><th>Percent agreement</th><td>1.0000</td></tr>
+<tr><th>Cohen κ</th><td>1.0000</td></tr>
+</tbody></table>
+<table class="matrix"><thead><tr><th></th>
+<th>negative</th>
+<th>neutral</th>
+<th>positive</th>
+</tr></thead><tbody>
+<tr><th>negative</th>
+<td>4</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr><th>neutral</th>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr><th>positive</th>
+<td>0</td>
+<td>0</td>
+<td>2</td>
+</tr>
+</tbody></table>
+<h3 style='margin:20px 0 8px;font-size:1rem;color:#94a3b8;'>cardiff_vs_finbert</h3>
+<p class='explain' style='margin-top:0'>For this pair, agreement and κ compare only these two models. High κ means they behave similarly on this sample.</p>
+<table><tbody>
+<tr><th>Percent agreement</th><td>0.5000</td></tr>
+<tr><th>Cohen κ</th><td>0.3077</td></tr>
+</tbody></table>
+<table class="matrix"><thead><tr><th></th>
+<th>negative</th>
+<th>neutral</th>
+<th>positive</th>
+</tr></thead><tbody>
+<tr><th>negative</th>
+<td>2</td>
+<td>2</td>
+<td>0</td>
+</tr>
+<tr><th>neutral</th>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr><th>positive</th>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+</tr>
+</tbody></table>
+<h3 style='margin:20px 0 8px;font-size:1rem;color:#94a3b8;'>bertweet_vs_finbert</h3>
+<p class='explain' style='margin-top:0'>For this pair, agreement and κ compare only these two models. High κ means they behave similarly on this sample.</p>
+<table><tbody>
+<tr><th>Percent agreement</th><td>0.5000</td></tr>
+<tr><th>Cohen κ</th><td>0.3077</td></tr>
+</tbody></table>
+<table class="matrix"><thead><tr><th></th>
+<th>negative</th>
+<th>neutral</th>
+<th>positive</th>
+</tr></thead><tbody>
+<tr><th>negative</th>
+<td>2</td>
+<td>2</td>
+<td>0</td>
+</tr>
+<tr><th>neutral</th>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr><th>positive</th>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+</tr>
+</tbody></table>
+<h2>Polarity correlation</h2>
+<p class='explain'><strong>Pearson r</strong> measures linear correlation between the two models’ polarity scores; <strong>Spearman ρ</strong> measures monotonic association (rank correlation). <strong>p-values</strong> are standard two-sided tests (interpret cautiously with very small n). High |r| means the two models’ confidence-style scores move together, not that either is correct.</p>
+<table><thead><tr><th>Pair</th><th>Pearson r</th><th>Pearson p</th><th>Spearman ρ</th><th>Spearman p</th></tr></thead><tbody>
+<tr><td>cardiff_vs_bertweet</td><td>0.9896</td><td>0.0001604</td><td>0.9429</td><td>0.004805</td></tr>
+<tr><td>cardiff_vs_finbert</td><td>0.8812</td><td>0.02032</td><td>0.8857</td><td>0.01885</td></tr>
+<tr><td>bertweet_vs_finbert</td><td>0.8235</td><td>0.04396</td><td>0.9429</td><td>0.004805</td></tr>
+</tbody></table>
+<h2>Per-review scores</h2>
+<p class='explain'>One row per input review. Model-specific columns are grouped in <strong>advantage order</strong> (best model first): sentiment, polarity, then class probabilities.</p>
+<table border="1" class="dataframe scores">
+  <thead>
+    <tr style="text-align: right;">
+      <th>review</th>
+      <th>bertweet_sentiment</th>
+      <th>bertweet_polarity</th>
+      <th>bertweet_prob_positive</th>
+      <th>bertweet_prob_negative</th>
+      <th>bertweet_prob_neutral</th>
+      <th>cardiff_sentiment</th>
+      <th>cardiff_polarity</th>
+      <th>cardiff_prob_positive</th>
+      <th>cardiff_prob_negative</th>
+      <th>cardiff_prob_neutral</th>
+      <th>finbert_sentiment</th>
+      <th>finbert_polarity</th>
+      <th>finbert_prob_positive</th>
+      <th>finbert_prob_negative</th>
+      <th>finbert_prob_neutral</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Great product, I love it!</td>
+      <td>positive</td>
+      <td>0.989644</td>
+      <td>0.992544</td>
+      <td>0.002899</td>
+      <td>0.004557</td>
+      <td>positive</td>
+      <td>0.982041</td>
+      <td>0.986725</td>
+      <td>0.004684</td>
+      <td>0.008592</td>
+      <td>neutral</td>
+      <td>0.438561</td>
+      <td>0.456400</td>
+      <td>0.017839</td>
+      <td>0.525761</td>
+    </tr>
+    <tr>
+      <td>Very bad quality, disappointed.</td>
+      <td>negative</td>
+      <td>-0.977835</td>
+      <td>0.004292</td>
+      <td>0.982127</td>
+      <td>0.013581</td>
+      <td>negative</td>
+      <td>-0.911329</td>
+      <td>0.010100</td>
+      <td>0.921429</td>
+      <td>0.068471</td>
+      <td>negative</td>
+      <td>-0.940002</td>
+      <td>0.013020</td>
+      <td>0.953022</td>
+      <td>0.033958</td>
+    </tr>
+    <tr>
+      <td>Average experience, nothing special.</td>
+      <td>negative</td>
+      <td>-0.944761</td>
+      <td>0.006334</td>
+      <td>0.951095</td>
+      <td>0.042572</td>
+      <td>negative</td>
+      <td>-0.564540</td>
+      <td>0.047404</td>
+      <td>0.611943</td>
+      <td>0.340653</td>
+      <td>neutral</td>
+      <td>0.052150</td>
+      <td>0.072461</td>
+      <td>0.020310</td>
+      <td>0.907229</td>
+    </tr>
+    <tr>
+      <td>Excellent service and fast delivery!</td>
+      <td>positive</td>
+      <td>0.989403</td>
+      <td>0.991488</td>
+      <td>0.002084</td>
+      <td>0.006428</td>
+      <td>positive</td>
+      <td>0.960997</td>
+      <td>0.969039</td>
+      <td>0.008043</td>
+      <td>0.022918</td>
+      <td>positive</td>
+      <td>0.873173</td>
+      <td>0.883269</td>
+      <td>0.010095</td>
+      <td>0.106636</td>
+    </tr>
+    <tr>
+      <td>Not worth the price.</td>
+      <td>negative</td>
+      <td>-0.961908</td>
+      <td>0.003846</td>
+      <td>0.965754</td>
+      <td>0.030399</td>
+      <td>negative</td>
+      <td>-0.646781</td>
+      <td>0.037186</td>
+      <td>0.683967</td>
+      <td>0.278848</td>
+      <td>neutral</td>
+      <td>-0.092191</td>
+      <td>0.071488</td>
+      <td>0.163679</td>
+      <td>0.764833</td>
+    </tr>
+    <tr>
+      <td>this product is not worth it.</td>
+      <td>negative</td>
+      <td>-0.975856</td>
+      <td>0.002921</td>
+      <td>0.978777</td>
+      <td>0.018301</td>
+      <td>negative</td>
+      <td>-0.913868</td>
+      <td>0.009970</td>
+      <td>0.923838</td>
+      <td>0.066193</td>
+      <td>negative</td>
+      <td>-0.481285</td>
+      <td>0.031248</td>
+      <td>0.512533</td>
+      <td>0.456219</td>
+    </tr>
+  </tbody>
+</table>
+<h2>Generated files</h2>
+<ul>
+<li><code>per_review_scores.csv</code></li>
+<li><code>metrics.json</code></li>
+<li><code>comparison_report.md</code></li>
+<li><code>comparison_report.html</code></li>
+</ul>
+</div>
+</body>
+</html>
